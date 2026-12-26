@@ -3,7 +3,7 @@
 A status line for [Claude Code](https://claude.com/claude-code) that shows what you actually run out of: quota, time, and context.
 
 ```
-Opus 5 | high | ⏳ 27% · 2:13 | 📅 61% | 🧠 32% | $1.84 | main
+Opus 5 | high | ⏳ 27% · 2:13 | 📅 61% · 3d 4h | 🧠 32% | $1.84 | main
 ```
 
 Pastel 24-bit colors, one hue per segment. Warm colors are reserved for alerts, so anything amber or rose on the line means "look at me".
@@ -15,12 +15,12 @@ Pastel 24-bit colors, one hue per segment. Warm colors are reserved for alerts, 
 | `Opus 5` | Model | `.model.display_name` |
 | `high` | Effort level | `.effort.level` |
 | `⏳ 27% · 2:13` | 5-hour window used, and time until it resets | `.rate_limits.five_hour` |
-| `📅 61%` | 7-day window used | `.rate_limits.seven_day` |
+| `📅 61% · 3d 4h` | 7-day window used, and time until it resets | `.rate_limits.seven_day` |
 | `🧠 32%` | Context window used | `.context_window.used_percentage` |
 | `$1.84` | Session cost | `.cost.total_cost_usd` |
 | `main` | Git branch | `git rev-parse` in the current dir |
 
-The countdown reads `2:13` at an hour or more, `39m` below that, and disappears once the window has reset.
+The countdowns read `3d 4h` at a day or more, `2:13` at an hour or more, `39m` below that, and disappear once the window has reset.
 
 Why both windows: the 5-hour bucket refills on its own, so a high ⏳ is temporary. 📅 is the one that actually runs out.
 

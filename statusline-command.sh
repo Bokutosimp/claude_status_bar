@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code status line:
-#   model | effort | ⏳ 5h used% · reset | 📅 7d used% | 🧠 ctx used% | $cost | branch
+#   model | effort | ⏳ 5h used% · reset | 📅 7d used% · reset | 🧠 ctx used% | $cost | branch
 
 input=$(cat)
 
@@ -42,15 +42,27 @@ pct_color() {
   fi
 }
 
-# Seconds -> "2:13" / "39m". Empty when the deadline already passed.
+# Seconds -> "3d 4h" / "2:13" / "39m". Empty when the deadline already passed.
 fmt_countdown() {
   local left=$1
   [ "$left" -le 0 ] && return 0
-  if [ "$left" -ge 3600 ]; then
+  if [ "$left" -ge 86400 ]; then
+    echo "$((left / 86400))d $(((left % 86400) / 3600))h"
+  elif [ "$left" -ge 3600 ]; then
     printf '%d:%02d\n' "$((left / 3600))" "$(((left % 3600) / 60))"
   else
     echo "$((left / 60))m"
   fi
+}
+
+# with_reset <text> <resets_at> -- appends " · countdown" when the reset is still ahead.
+# resets_at is Unix epoch seconds (from the anthropic-ratelimit-unified-*-reset headers)
+with_reset() {
+  local text=$1 countdown=""
+  if [ -n "$2" ] && [ "$2" -eq "$2" ] 2>/dev/null; then
+    countdown=$(fmt_countdown $(($2 - $(date +%s))))
+  fi
+  echo "${text}${countdown:+ · $countdown}"
 }
 
 # --- Model ---
@@ -64,21 +76,18 @@ effort=$(echo "$input" | jq -r '.effort.level // empty')
 # --- 5-hour window: used % and time until it resets ---
 pct_5h=$(clamp_pct "$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')")
 if [ -n "$pct_5h" ]; then
-  text="⏳ ${pct_5h}%"
-
-  # resets_at is Unix epoch seconds (from the anthropic-ratelimit-unified-5h-reset header)
   reset_5h=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
-  if [ -n "$reset_5h" ] && [ "$reset_5h" -eq "$reset_5h" ] 2>/dev/null; then
-    countdown=$(fmt_countdown $((reset_5h - $(date +%s))))
-    [ -n "$countdown" ] && text="${text} · ${countdown}"
-  fi
-
+  text=$(with_reset "⏳ ${pct_5h}%" "$reset_5h")
   add_seg "$(pct_color "$C_5H" "$pct_5h")${text}${RESET}"
 fi
 
 # --- 7-day window: the bucket that actually runs out ---
 pct_7d=$(clamp_pct "$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')")
-[ -n "$pct_7d" ] && add_seg "$(pct_color "$C_7D" "$pct_7d")📅 ${pct_7d}%${RESET}"
+if [ -n "$pct_7d" ]; then
+  reset_7d=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
+  text=$(with_reset "📅 ${pct_7d}%" "$reset_7d")
+  add_seg "$(pct_color "$C_7D" "$pct_7d")${text}${RESET}"
+fi
 
 # --- Context window used ---
 pct_ctx=$(clamp_pct "$(echo "$input" | jq -r '.context_window.used_percentage // empty')")
