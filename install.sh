@@ -11,9 +11,18 @@ fi
 
 src_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 claude_dir="${CLAUDE_DIR:-$HOME/.claude}"
-settings="$claude_dir/settings.json"
 
 mkdir -p "$claude_dir"
+claude_dir="$(cd "$claude_dir" && pwd)" # absolute: the command runs from any directory
+settings="$claude_dir/settings.json"
+
+# Keep the portable ~ form for the default location; quote anything else for the shell.
+if [ "$claude_dir" = "$HOME/.claude" ]; then
+  script_ref='~/.claude/statusline-command.sh'
+else
+  script_ref="$(printf '%q' "$claude_dir/statusline-command.sh")"
+fi
+
 cp "$src_dir/statusline-command.sh" "$claude_dir/statusline-command.sh"
 chmod +x "$claude_dir/statusline-command.sh"
 echo "✓ copied statusline-command.sh -> $claude_dir/"
@@ -29,7 +38,9 @@ fi
 # Write via a temp file: never redirect into the file jq is reading, and leave
 # the original untouched if it turns out not to be valid JSON.
 tmp="$(mktemp)"
-jq '.statusLine = {type: "command", command: "bash ~/.claude/statusline-command.sh"}' \
+# refreshInterval (seconds) keeps the reset countdown moving while the session is idle.
+jq --arg cmd "bash $script_ref" \
+  '.statusLine = {type: "command", command: $cmd, refreshInterval: 30}' \
   "$settings" > "$tmp"
 mv "$tmp" "$settings"
 echo "✓ added statusLine block"

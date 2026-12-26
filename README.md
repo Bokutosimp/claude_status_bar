@@ -71,6 +71,12 @@ cd claude_status_bar
 
 It copies the script into `~/.claude/`, backs up `settings.json` to `settings.json.bak`, and adds the `statusLine` block. Restart Claude Code.
 
+To install somewhere other than `~/.claude`, set `CLAUDE_DIR`:
+
+```bash
+CLAUDE_DIR=/some/dir ./install.sh
+```
+
 ### Manual
 
 Copy `statusline-command.sh` to `~/.claude/`, then add this to `~/.claude/settings.json`:
@@ -79,7 +85,8 @@ Copy `statusline-command.sh` to `~/.claude/`, then add this to `~/.claude/settin
 {
   "statusLine": {
     "type": "command",
-    "command": "bash ~/.claude/statusline-command.sh"
+    "command": "bash ~/.claude/statusline-command.sh",
+    "refreshInterval": 30
   }
 }
 ```
@@ -108,7 +115,7 @@ pct_color() {
 
 ## How it works
 
-Claude Code pipes a JSON blob to the status line command on stdin every time it redraws. The script reads it with `jq` and prints one line. No API calls, no polling, no state, nothing cached.
+Claude Code pipes a JSON blob to the status line command on stdin every time it redraws, and every 30 seconds (`refreshInterval`) so the countdown keeps moving while you're idle. The script reads it with `jq` and prints one line. No API calls, no state, nothing cached.
 
 Want to see the payload for yourself:
 
